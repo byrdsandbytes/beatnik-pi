@@ -46,8 +46,8 @@ For detailed guides and usage documentation, visit the [Beatnik documentation](h
 ## Introduction
 
 ### Free Open Source Software (FOSS)
-It may does not look like a typical FOSS, but all the core components used in Beatnik Pi as well as the Beatnik Software are open source and freely available for anyone to use and modify.
-You can find the list of all core components and their respective repositories in Software Components section below.
+It may does look too polished to be a typical FOSS project, but all 3rd party components used in Beatnik Pi as well as the Beatnik Software (eg. the app) are open source and freely available for anyone to use and modify.
+You can find the list of all core components and their respective repositories in the [Software Components](#software-components) section below.
 
 ### DAC or Amp (Hardware)
 Beatnik allows you to build DACs (Digital-to-Analog Converter) or  Amps (Amplifier) depending on your speaker setup and audio requirements.
@@ -90,19 +90,19 @@ There are 3 different paths to install the software:
 
 ## Software Components
 
-| Component      | Version / Role                                             |
-| -------------- | ---------------------------------------------------------- |
-| Raspberry Pi OS Lite/Debian | **Bookworm** / operating system |
-| [Snapserver](https://github.com/badaix/snapcast)     | **0.31.0** / receives and distributes streams |
-| [Snapclient](https://github.com/badaix/snapcast)     | **0.31.0** / receives and plays streams |
-| [Shairport‑Sync](https://github.com/mikebrady/shairport-sync) | **4.3.x** / handles AirPlay 1+2 |
-| [Librespot](https://github.com/librespot-org/librespot)      | **x.x** / handles Spotify Connect |
-| Device overlay | **HiFiBerry Amp4 Pro** / hardware driver *(swap for your own overlay if needed)* |
-| [CamillaDSP](https://github.com/HEnquist/camilladsp)     | **2.0.3** / audio processing, EQ & room correction; service/configuration supplied by the Hardware API |
-| [Beatnik Hardware API](https://github.com/byrdsandbytes/beatnik-hardware-api) | Latest release package / soundcard management, hardware control, and CamillaDSP service/configuration |
-| [Beatnik Controller](https://github.com/byrdsandbytes/beatnik-controller) | **0.2.1** / Web UI & App – grouping, volume & status |
-| [Beatnik Bleno](https://github.com/byrdsandbytes/beatnik-bleno) | **x.x** / Bluetooth Low Energy (BLE) for headless setup / wifi provisioning |
-| [Docker](https://www.docker.com/)         | **x.x** – Containerize & host controller |
+| Component      | Version / Role                                             | License |
+| -------------- | ---------------------------------------------------------- | ------- |
+| Raspberry Pi OS Lite/Debian | **Bookworm** / operating system | Various (Debian, DFSG-free) |
+| [Snapserver](https://github.com/badaix/snapcast)     | **0.31.0** / receives and distributes streams | GPL-3.0 |
+| [Snapclient](https://github.com/badaix/snapcast)     | **0.31.0** / receives and plays streams | GPL-3.0 |
+| [Shairport‑Sync](https://github.com/mikebrady/shairport-sync) | **4.3.x** / handles AirPlay 1+2 | MIT (some files BSD/ISC) |
+| [Librespot](https://github.com/librespot-org/librespot)      | **x.x** / handles Spotify Connect | MIT |
+| Device overlay | **HiFiBerry Amp4 Pro** / hardware driver *(swap for your own overlay if needed)* | GPL-2.0 (Linux kernel) |
+| [CamillaDSP](https://github.com/HEnquist/camilladsp)     | **2.0.3** / audio processing, EQ & room correction; service/configuration supplied by the Hardware API | GPL-3.0 |
+| [Beatnik Hardware API](https://github.com/byrdsandbytes/beatnik-hardware-api) | Latest release package / soundcard management, hardware control, and CamillaDSP service/configuration | AGPL-3.0 |
+| [Beatnik Controller](https://github.com/byrdsandbytes/beatnik-controller) | **0.2.1** / Web UI & App – grouping, volume & status | AGPL-3.0 |
+| [Beatnik Bleno](https://github.com/byrdsandbytes/beatnik-bleno) | **x.x** / Bluetooth Low Energy (BLE) for headless setup / wifi provisioning | AGPL-3.0 |
+| [Docker](https://www.docker.com/)         | **x.x** – Containerize & host controller | Apache-2.0 |
 
 
 
