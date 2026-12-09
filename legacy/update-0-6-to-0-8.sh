@@ -7,9 +7,12 @@
 #   1. removes the old checkouts and the unit files they wrote,
 #   2. installs the 0.8 Snapserver config (the Hardware API package's preamp
 #      service waits for its Line-In pipe and hangs the install without it),
-#   3. installs Node.js 22 and the Hardware API and Bleno release packages,
+#   3. installs Node.js 22 and the Hardware API and Bleno 0.8.0 packages,
 #   4. enables Snapserver and the Line-In preamp only on a server,
-#   5. optionally installs/updates the self-hosted Beatnik Controller.
+#   5. optionally installs/updates the self-hosted Beatnik Controller (0.8.0).
+#
+# All versions are pinned to 0.8.0, so the script does not pull newer releases.
+# Update to later versions from the app or with the regular update path.
 #
 # Docs: docs/advanced/legacy-updating/migration-0-6-to0-8.md
 
@@ -26,7 +29,14 @@ log_success() { echo -e "${GREEN}[SUCCESS]${NC} $1"; }
 log_warning() { echo -e "${YELLOW}[WARNING]${NC} $1"; }
 log_error()   { echo -e "${RED}[ERROR]${NC} $1"; }
 
-REPO_RAW="https://raw.githubusercontent.com/byrdsandbytes/beatnik-pi/master"
+# Pinned to the 0.8.0 release (the beatnik-pi tag is spelled v.0.8.0).
+BEATNIK_PI_TAG="v.0.8.0"
+HARDWARE_API_VERSION="0.8.0"
+BLENO_VERSION="0.8.0"
+CONTROLLER_VERSION="v0.8.0"
+CONTROLLER_IMAGE="ghcr.io/byrdsandbytes/beatnik-controller"
+
+REPO_RAW="https://raw.githubusercontent.com/byrdsandbytes/beatnik-pi/${BEATNIK_PI_TAG}"
 CAMILLA_VERSION="v2.0.3"
 LINE_IN_PIPE="/tmp/snap-line-in"
 
@@ -52,11 +62,6 @@ ask_yes_no() {
             *) echo "Please answer y or n." > /dev/tty ;;
         esac
     done
-}
-
-latest_tag() {
-    curl -fsSL "https://api.github.com/repos/$1/releases/latest" \
-        | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1
 }
 
 # ---------------------------------------------------------------------------
@@ -259,16 +264,12 @@ remove_preamp_guard() {
 # --reinstall restores package files that were deleted; --allow-downgrades lets
 # a newer test build be replaced by the release version.
 install_release_deb() {
-    local repo="$1" suffix="$2" name tag
+    local repo="$1" version="$2" suffix="$3" name tag
     name=${repo#*/}
-    tag=$(latest_tag "$repo")
-    if [[ -z "$tag" ]]; then
-        log_error "Could not determine the latest $name release."
-        exit 1
-    fi
+    tag="v$version"
     log_info "Installing $name $tag..."
     wget -q -O "/tmp/$name.deb" \
-        "https://github.com/${repo}/releases/download/${tag}/${name}_${tag#v}_${suffix}.deb"
+        "https://github.com/${repo}/releases/download/${tag}/${name}_${version}_${suffix}.deb"
     sudo apt-get install -y --reinstall --allow-downgrades "/tmp/$name.deb"
     rm -f "/tmp/$name.deb"
     log_success "$name $tag installed"
@@ -312,14 +313,19 @@ setup_controller() {
         sudo systemctl enable --now docker.service
         command -v git >/dev/null 2>&1 || sudo apt-get install -y git
         if [[ -d "$HOME/beatnik-controller/.git" ]]; then
-            log_info "Updating Beatnik Controller..."
-            git -C "$HOME/beatnik-controller" pull --ff-only
+            log_info "Updating Beatnik Controller to $CONTROLLER_VERSION..."
+            git -C "$HOME/beatnik-controller" fetch --tags
+            git -C "$HOME/beatnik-controller" checkout --detach "$CONTROLLER_VERSION"
         else
-            log_info "Installing Beatnik Controller..."
+            log_info "Installing Beatnik Controller $CONTROLLER_VERSION..."
             rm -rf "$HOME/beatnik-controller"
-            git clone https://github.com/byrdsandbytes/beatnik-controller.git "$HOME/beatnik-controller"
+            git clone --branch "$CONTROLLER_VERSION" \
+                https://github.com/byrdsandbytes/beatnik-controller.git "$HOME/beatnik-controller"
         fi
-        docker_compose pull
+        # The compose file uses the :latest image. Tag the 0.8.0 image as latest
+        # locally instead of pulling, so no override file stays on the device.
+        sudo docker pull "$CONTROLLER_IMAGE:$CONTROLLER_VERSION"
+        sudo docker tag "$CONTROLLER_IMAGE:$CONTROLLER_VERSION" "$CONTROLLER_IMAGE:latest"
         docker_compose up -d
         log_success "Beatnik Controller running at http://$(hostname).local:8181"
     elif [[ "$REMOVE_CONTROLLER" == "y" ]]; then
@@ -374,12 +380,12 @@ main() {
         add_preamp_guard
         trap remove_preamp_guard EXIT
     fi
-    install_release_deb byrdsandbytes/beatnik-hardware-api all
+    install_release_deb byrdsandbytes/beatnik-hardware-api "$HARDWARE_API_VERSION" all
     if [[ "$ROLE" == "client" ]]; then
         trap - EXIT
         remove_preamp_guard
     fi
-    install_release_deb byrdsandbytes/beatnik-bleno arm64
+    install_release_deb byrdsandbytes/beatnik-bleno "$BLENO_VERSION" arm64
 
     apply_role
     setup_controller
