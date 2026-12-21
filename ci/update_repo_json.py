@@ -5,15 +5,15 @@ Input is the build metadata file produced by build-image.yml and attached to the
 GitHub release as beatnik-os-<version>[-<suite>].meta.json:
 
     {
-      "version": "v1.0.0",
-      "suite": "bookworm",                  # optional, defaults to bookworm
-      "file": "beatnik-os-v1.0.0.img.xz",   # optional, derived from version/suite
+      "version": "<tag>",                      # the pushed git tag, e.g. v0.9.0
+      "suite": "bookworm",                     # optional, defaults to bookworm
+      "file": "beatnik-os-<tag>.img.xz",       # optional, derived from version/suite
       "img_size": 123, "img_sha256": "...",
       "xz_size": 45,   "xz_sha256": "..."
     }
 
-The Bookworm image is the default and keeps the plain name "Beatnik OS v1.0.0".
-Any other suite gets its own entry, "Beatnik OS v1.0.0 (Trixie)", listed right
+The Bookworm image is the default and keeps the plain name "Beatnik OS <tag>".
+Any other suite gets its own entry, "Beatnik OS <tag> (Trixie)", listed right
 after the Bookworm entry of the same version.
 """
 

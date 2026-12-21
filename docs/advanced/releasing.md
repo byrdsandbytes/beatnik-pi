@@ -18,7 +18,7 @@ A release goes through two GitHub Actions workflows and one pull request:
 
 ## Two images per release: Bookworm and Trixie
 
-Since version 1.0 every build produces two images from the same commit:
+Every build produces two images from the same commit. The version in the file names is always the pushed tag:
 
 | Image | Based on | File | Name in Raspberry Pi Imager |
 | --- | --- | --- | --- |
