@@ -2,13 +2,19 @@
 """Add (or replace) a release entry in beatnik-repo.json.
 
 Input is the build metadata file produced by build-image.yml and attached to the
-GitHub release as beatnik-os-<version>.meta.json:
+GitHub release as beatnik-os-<version>[-<suite>].meta.json:
 
     {
       "version": "v1.0.0",
+      "suite": "bookworm",                  # optional, defaults to bookworm
+      "file": "beatnik-os-v1.0.0.img.xz",   # optional, derived from version/suite
       "img_size": 123, "img_sha256": "...",
       "xz_size": 45,   "xz_sha256": "..."
     }
+
+The Bookworm image is the default and keeps the plain name "Beatnik OS v1.0.0".
+Any other suite gets its own entry, "Beatnik OS v1.0.0 (Trixie)", listed right
+after the Bookworm entry of the same version.
 """
 
 import argparse
@@ -21,6 +27,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO_JSON_PATH = os.path.join(REPO_ROOT, "beatnik-repo.json")
 REQUIRED_KEYS = ("version", "img_size", "img_sha256", "xz_size", "xz_sha256")
 
+DEFAULT_SUITE = "bookworm"
 DEFAULT_DESCRIPTION = "Custom Image for Beatnik Pi, a Raspberry Pi based streamer."
 DEFAULT_DEVICES = ["pi5-64bit", "pi4-64bit", "pi3-64bit"]
 
@@ -38,17 +45,52 @@ def load_meta(path):
     missing = [k for k in REQUIRED_KEYS if meta.get(k) in (None, "")]
     if missing:
         sys.exit(f"Metadata file {path} is missing: {', '.join(missing)}")
+    meta.setdefault("suite", DEFAULT_SUITE)
     return meta
+
+
+def base_name(version):
+    return f"Beatnik OS {version}"
+
+
+def entry_name(version, suite):
+    if suite == DEFAULT_SUITE:
+        return base_name(version)
+    return f"{base_name(version)} ({suite.capitalize()})"
+
+
+def image_file(meta):
+    if meta.get("file"):
+        return meta["file"]
+    suffix = "" if meta["suite"] == DEFAULT_SUITE else f"-{meta['suite']}"
+    return f"beatnik-os-{meta['version']}{suffix}.img.xz"
+
+
+def is_base_entry(entry):
+    """True for a Bookworm entry, i.e. a name without a "(Suite)" suffix."""
+    return not entry.get("name", "").endswith(")")
+
+
+def pick_template(os_list):
+    """The newest Bookworm entry provides description, icon and devices."""
+    for entry in os_list:
+        if is_base_entry(entry):
+            return entry
+    return os_list[0] if os_list else {}
 
 
 def build_entry(meta, template, release_date):
     version = meta["version"]
+    suite = meta["suite"]
     repo_slug = os.environ.get("GITHUB_REPOSITORY", "byrdsandbytes/beatnik-pi")
+    description = template.get("description", DEFAULT_DESCRIPTION)
+    if suite != DEFAULT_SUITE:
+        description = f"{description} Based on Raspberry Pi OS {suite.capitalize()}."
     return {
-        "name": f"Beatnik OS {version}",
-        "description": template.get("description", DEFAULT_DESCRIPTION),
+        "name": entry_name(version, suite),
+        "description": description,
         "icon": template.get("icon", ""),
-        "url": f"https://github.com/{repo_slug}/releases/download/{version}/beatnik-os-{version}.img.xz",
+        "url": f"https://github.com/{repo_slug}/releases/download/{version}/{image_file(meta)}",
         "extract_size": int(meta["img_size"]),
         "extract_sha256": meta["img_sha256"],
         "image_download_size": int(meta["xz_size"]),
@@ -57,6 +99,11 @@ def build_entry(meta, template, release_date):
         "init_format": "systemd",
         "devices": template.get("devices", DEFAULT_DEVICES),
     }
+
+
+def same_version(entry, version):
+    name = entry.get("name", "")
+    return name == base_name(version) or name.startswith(f"{base_name(version)} (")
 
 
 def main():
@@ -68,11 +115,16 @@ def main():
         data = json.load(f)
 
     os_list = data.get("os_list", [])
-    template = os_list[0] if os_list else {}
-    entry = build_entry(meta, template, release_date)
+    entry = build_entry(meta, pick_template(os_list), release_date)
 
-    # Re-running for the same version replaces the entry instead of duplicating it.
-    data["os_list"] = [entry] + [e for e in os_list if e.get("name") != entry["name"]]
+    # Re-running for the same version and suite replaces the entry instead of
+    # duplicating it. All entries of this version move to the top, Bookworm first,
+    # so the order is the same whichever suite is added first.
+    others = [e for e in os_list if e.get("name") != entry["name"]]
+    this_version = [e for e in others if same_version(e, meta["version"])] + [entry]
+    this_version.sort(key=lambda e: (not is_base_entry(e), e["name"]))
+    rest = [e for e in others if not same_version(e, meta["version"])]
+    data["os_list"] = this_version + rest
 
     with open(REPO_JSON_PATH, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)

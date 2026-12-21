@@ -1,9 +1,20 @@
 # CI/CD Image Pipeline
 
-This builds the `beatnik-os-*.img.xz` release file
+This builds the `beatnik-os-*.img.xz` release files
 automatically, without needing a physical Pi or SD card. It boots a clean Raspberry Pi
-OS Lite (Bookworm) image on GitHub's servers, installs everything Beatnik needs, then
+OS Lite image on GitHub's servers, installs everything Beatnik needs, then
 shrinks, compresses, and publishes it.
+
+Every build produces two images from the same commit, one per Raspberry Pi OS suite:
+
+| Suite | Provisioning script | Image file | Role |
+| --- | --- | --- | --- |
+| Bookworm (Debian 12) | `provision.sh` | `beatnik-os-<version>.img.xz` | Default. The proven recipe; its file name and script are unchanged. |
+| Trixie (Debian 13) | `provision-trixie.sh` | `beatnik-os-<version>-trixie.img.xz` | New. Has its own script so Trixie-only changes can never break the Bookworm build. |
+
+The two scripts are kept in sync by hand. When you change something that applies to
+both suites, change it in both files. Anything Trixie-specific goes only into
+`provision-trixie.sh`.
 
 Workflow files:
 [`.github/workflows/build-image.yml`](../.github/workflows/build-image.yml) and
@@ -13,13 +24,14 @@ Workflow files:
 
 | File | When it runs | What it does |
 | --- | --- | --- |
-| `provision.sh` | While the image is being built | Creates and locks the `beatnik` user account, installs Snapcast, Shairport-Sync, Raspotify, the CamillaDSP executable and soundcard driver, the Beatnik Hardware API and Bleno release packages, Docker, and clones the Beatnik Controller. Also sets up the first-boot step below. |
+| `provision.sh` | While the Bookworm image is being built | Creates and locks the `beatnik` user account, installs Snapcast, Shairport-Sync, Raspotify, the CamillaDSP executable and soundcard driver, the Beatnik Hardware API and Bleno release packages, Docker, and clones the Beatnik Controller. Also sets up the first-boot step below. |
+| `provision-trixie.sh` | While the Trixie image is being built | Same steps as `provision.sh` for Raspberry Pi OS Trixie. Refuses to run on any other suite. |
 | `snapserver.conf` | While the image is being built | Provides the Snapserver configuration installed by `provision.sh`. The workflow checks it out with the rest of the repository. |
 | `shairport-snapcast.conf` | While the image is being built | Provides the Shairport-Sync settings used by both Snapserver AirPlay sources. |
 | `firstboot.sh` | Once, the first time a real Pi boots with this image | Starts the Beatnik Controller, then disables itself so it never runs again. |
 | `beatnik-firstboot.service` | Real first boot only | Triggers `firstboot.sh` once. |
 | `assert_release_not_published.sh` | Before a release build, and again before uploading | Stops the build if the tag's release is already published, so its files can never be swapped. |
-| `update_repo_json.py` | Twice: as a preview during the build, and for real once the release is published | Adds the new release's download link, size, and checksums to `beatnik-repo.json`. |
+| `update_repo_json.py` | Twice: as a preview during the build, and for real once the release is published | Adds the new release's download link, size, and checksums to `beatnik-repo.json`, once per image. The Bookworm image is listed as `Beatnik OS <version>`, the Trixie image as `Beatnik OS <version> (Trixie)`. |
 
 ## The `beatnik` user account
 
@@ -49,10 +61,12 @@ The full process, including troubleshooting, is in the
 [Releasing Beatnik OS](../docs/advanced/releasing.md) guide. In short:
 
 - **Test build:** Actions → **Build Beatnik OS Image** → **Run workflow** on your branch.
-  The image and a preview `beatnik-repo.json` are uploaded as workflow artifacts. A
+  Both images and a preview `beatnik-repo.json` are uploaded as workflow artifacts. A
   manual run never creates or changes a release.
-- **Release:** push a tag like `v1.0.0`. The build creates a **draft** release with the
-  `.img.xz` and `beatnik-os-<version>.meta.json` (sizes and checksums).
+- **Release:** push a tag like `v1.0.0`. The build creates a **draft** release with both
+  `.img.xz` files and one `.meta.json` per image (sizes and checksums). If the Trixie
+  build fails, the draft is still created with the Bookworm image only, and the run is
+  marked failed so you notice.
 - **Publish:** click **Publish release** on the draft. `publish-repo-json.yml` then
   verifies the published image against `meta.json` and opens a pull request
   (`chore/repo-json-<version>`) that adds it to `beatnik-repo.json`. Prereleases are
@@ -68,8 +82,14 @@ The full process, including troubleshooting, is in the
 - `provision.sh` figures out its own folder path at the very start, before it changes
   directories elsewhere. Doing that lookup later would point to the wrong place.
 - The "latest" Raspberry Pi OS image online now means Trixie, not Bookworm - so the
-  workflow points to a specific, dated Bookworm download link instead. That link will
-  need updating again once it's no longer available.
+  workflow points to a specific, dated Bookworm download link instead. The Trixie
+  build is pinned to a dated link as well. Both links will need updating once they are
+  no longer available.
+- The Hardware API release package was renamed from `_all.deb` to `_arm64.deb` with
+  v0.8.6 (December 2026). Because the Hardware API install is allowed to fail with a
+  warning, a wrong file name does not stop the build; it silently produces an image
+  without the Hardware API. Check the build log for `[WARNING]` lines after changing
+  package names.
 - Package installs sometimes fail partway through with out-of-memory-style errors,
   since the build runs in a virtual/emulated environment. `provision.sh` retries a
   few times before giving up, and the workflow adds extra swap space to make it less

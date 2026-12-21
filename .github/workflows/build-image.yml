@@ -2,12 +2,19 @@ name: Build Beatnik OS Image
 
 # Two ways to run this, and only one of them makes a release:
 #
-#   push a tag v*.*.*   -> builds the image and creates a DRAFT GitHub release.
+#   push a tag v*.*.*   -> builds the images and creates a DRAFT GitHub release.
 #                          Publishing that draft triggers publish-repo-json.yml.
-#   Run workflow (UI)   -> test build only: the image is uploaded as a workflow
-#                          artifact. Never creates or touches a release.
+#   Run workflow (UI)   -> test build only: the images are uploaded as workflow
+#                          artifacts. Never creates or touches a release.
 #
-# See docs/advanced/releasing.md.
+# Every run builds two images from the same commit, one per Raspberry Pi OS suite:
+#
+#   bookworm  ci/provision.sh         -> beatnik-os-<version>.img.xz         (default)
+#   trixie    ci/provision-trixie.sh  -> beatnik-os-<version>-trixie.img.xz
+#
+# The Bookworm image is the proven one, so it keeps its file name and its own
+# provisioning script. Trixie has a separate script so that Trixie-only changes
+# can never break the Bookworm build. See docs/advanced/releasing.md.
 on:
   workflow_dispatch:
     inputs:
@@ -27,12 +34,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-image:
-    # Pinned: newer ubuntu-latest no longer ships a installable qemu-user-static
-    # package, which pguyot/arm-runner-action installs.
-    runs-on: ubuntu-24.04
+  prepare:
+    runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      release: ${{ steps.ver.outputs.release }}
+      prerelease: ${{ steps.ver.outputs.prerelease }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -63,6 +72,34 @@ jobs:
         if: steps.ver.outputs.release == 'true'
         run: ci/assert_release_not_published.sh "${{ steps.ver.outputs.version }}"
 
+  build:
+    name: build (${{ matrix.suite }})
+    needs: prepare
+    # Pinned: newer ubuntu-latest no longer ships a installable qemu-user-static
+    # package, which pguyot/arm-runner-action installs.
+    runs-on: ubuntu-24.04
+    strategy:
+      # A failing Trixie build must not cancel the Bookworm build (or the other way round).
+      fail-fast: false
+      matrix:
+        include:
+          - suite: bookworm
+            suffix: ""
+            provision: ci/provision.sh
+            # Pinned to Bookworm (Legacy track); raspios_lite_arm64:latest now resolves to Trixie.
+            base_image: https://downloads.raspberrypi.com/raspios_oldstable_lite_arm64/images/raspios_oldstable_lite_arm64-2026-09-15/2026-09-15-raspios-bookworm-arm64-lite.img.xz
+          - suite: trixie
+            suffix: "-trixie"
+            provision: ci/provision-trixie.sh
+            # Pinned to a dated Trixie image so builds stay reproducible.
+            base_image: https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-18/2026-12-18-raspios-trixie-arm64-lite.img.xz
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      SUFFIX: ${{ matrix.suffix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       # Mitigates transient "Cannot allocate memory" apt errors seen under QEMU emulation.
       # Uses a distinct filename since ubuntu-latest runners already ship an active
       # /swapfile - reusing that path fails with "fallocate: Text file busy".
@@ -73,17 +110,16 @@ jobs:
           sudo mkswap /swapfile-ci
           sudo swapon /swapfile-ci
 
-      - name: Build Raspberry Pi OS image
+      - name: Build Raspberry Pi OS image (${{ matrix.suite }})
         id: build_image
         uses: pguyot/arm-runner-action@v2
         with:
-          # Pinned to Bookworm (Legacy track); raspios_lite_arm64:latest now resolves to Trixie.
-          base_image: https://downloads.raspberrypi.com/raspios_oldstable_lite_arm64/images/raspios_oldstable_lite_arm64-2026-09-15/2026-09-15-raspios-bookworm-arm64-lite.img.xz
+          base_image: ${{ matrix.base_image }}
           cpu: cortex-a53
           image_additional_mb: 3000
           commands: |
-            chmod +x ci/provision.sh ci/firstboot.sh
-            ./ci/provision.sh
+            chmod +x ci/provision.sh ci/provision-trixie.sh ci/firstboot.sh
+            ./${{ matrix.provision }}
 
       - name: Install xz
         run: sudo apt-get update && sudo apt-get install -y xz-utils
@@ -91,8 +127,7 @@ jobs:
       - name: Rename image
         id: rename
         run: |
-          VERSION="${{ steps.ver.outputs.version }}"
-          IMG="beatnik-os-${VERSION}.img"
+          IMG="beatnik-os-${VERSION}${SUFFIX}.img"
           mv "${{ steps.build_image.outputs.image }}" "$IMG"
           echo "img=$IMG" >> "$GITHUB_OUTPUT"
 
@@ -114,54 +149,95 @@ jobs:
           echo "sha256=$(sha256sum "$XZFILE" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "size=$(stat -c%s "$XZFILE")" >> "$GITHUB_OUTPUT"
 
-      - name: Upload build artifact (test runs)
-        if: steps.ver.outputs.release != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ steps.rename.outputs.img }}.xz
-          path: ${{ steps.xz.outputs.file }}
-          retention-days: 7
-
       # Consumed by publish-repo-json.yml once the release is actually published,
       # so beatnik-repo.json is never updated before the asset is publicly downloadable.
-      # The name MUST stay beatnik-os-<version>.meta.json - publish-repo-json.yml
-      # downloads it by exactly that name.
+      # The name MUST stay beatnik-os-<version><suffix>.meta.json - publish-repo-json.yml
+      # downloads every beatnik-os-<version>*.meta.json asset and reads the image file
+      # name from the "file" field.
       - name: Write build metadata
         id: meta
         run: |
-          META_FILE="beatnik-os-${{ steps.ver.outputs.version }}.meta.json"
+          META_FILE="beatnik-os-${VERSION}${SUFFIX}.meta.json"
           jq -n \
-            --arg version    "${{ steps.ver.outputs.version }}" \
+            --arg version    "${VERSION}" \
+            --arg suite      "${{ matrix.suite }}" \
+            --arg file       "${{ steps.xz.outputs.file }}" \
             --argjson img_size "${{ steps.raw.outputs.size }}" \
             --arg img_sha256 "${{ steps.raw.outputs.sha256 }}" \
             --argjson xz_size  "${{ steps.xz.outputs.size }}" \
             --arg xz_sha256  "${{ steps.xz.outputs.sha256 }}" \
-            '{version: $version, img_size: $img_size, img_sha256: $img_sha256, xz_size: $xz_size, xz_sha256: $xz_sha256}' \
+            '{version: $version, suite: $suite, file: $file, img_size: $img_size, img_sha256: $img_sha256, xz_size: $xz_size, xz_sha256: $xz_sha256}' \
             > "$META_FILE"
           cat "$META_FILE"
           echo "file=$META_FILE" >> "$GITHUB_OUTPUT"
 
-      # Checked again: someone may have published the draft while this build ran.
-      - name: Re-check release is still unpublished
-        if: steps.ver.outputs.release == 'true'
-        run: ci/assert_release_not_published.sh "${{ steps.ver.outputs.version }}"
-
-      - name: Create GitHub release (draft)
-        if: steps.ver.outputs.release == 'true'
-        uses: softprops/action-gh-release@v2
+      # Always uploaded: the release job below picks the files up from here. For test
+      # runs this is also the download people flash.
+      - name: Upload image and metadata
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ steps.ver.outputs.version }}
-          name: "Beatnik OS ${{ steps.ver.outputs.version }}"
-          files: |
+          name: ${{ steps.xz.outputs.file }}
+          path: |
             ${{ steps.xz.outputs.file }}
             ${{ steps.meta.outputs.file }}
+          retention-days: 7
+
+  release:
+    needs: [prepare, build]
+    # Runs even when one suite failed, so a broken Trixie build never blocks the
+    # Bookworm image. The Bookworm image itself is required (checked below), and the
+    # failed build job still marks the run red.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download built images
+        uses: actions/download-artifact@v4
+        with:
+          pattern: beatnik-os-*
+          merge-multiple: true
+          path: dist
+
+      - name: Check which images were built
+        run: |
+          ls -la dist
+          if [[ ! -f "dist/beatnik-os-${VERSION}.img.xz" ]]; then
+            echo "::error::The Bookworm image is missing - its build job failed. Nothing is released."
+            exit 1
+          fi
+          if [[ ! -f "dist/beatnik-os-${VERSION}-trixie.img.xz" ]]; then
+            echo "::warning::The Trixie image is missing - its build job failed. Continuing with the Bookworm image only."
+          fi
+
+      # Checked again: someone may have published the draft while this build ran.
+      - name: Re-check release is still unpublished
+        if: needs.prepare.outputs.release == 'true'
+        run: ci/assert_release_not_published.sh "${VERSION}"
+
+      - name: Create GitHub release (draft)
+        if: needs.prepare.outputs.release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.VERSION }}
+          name: "Beatnik OS ${{ env.VERSION }}"
+          files: |
+            dist/*.img.xz
+            dist/*.meta.json
           draft: true
-          prerelease: ${{ steps.ver.outputs.prerelease == 'true' }}
+          prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
 
       # Preview only - not committed here. beatnik-repo.json is only committed by
       # publish-repo-json.yml once you actually click "Publish release" on GitHub.
       - name: Update beatnik-repo.json (preview)
-        run: python3 ci/update_repo_json.py --meta "${{ steps.meta.outputs.file }}"
+        run: |
+          for META in dist/*.meta.json; do
+            python3 ci/update_repo_json.py --meta "$META"
+          done
 
       - name: Upload beatnik-repo.json preview artifact
         uses: actions/upload-artifact@v4
@@ -169,5 +245,5 @@ jobs:
           name: beatnik-repo-preview
           path: |
             beatnik-repo.json
-            ${{ steps.meta.outputs.file }}
+            dist/*.meta.json
           retention-days: 7
