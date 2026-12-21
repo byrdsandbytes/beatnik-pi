@@ -19,7 +19,7 @@
 [![Subreddit](https://img.shields.io/reddit/subreddit-subscribers/beatnikAudio?style=social)](https://www.reddit.com/r/beatnikAudio/)
 
 
-NOTE: We are currently experimenting with the trixie version of Beatnik Pi. Do not install it on production systems yet.
+**NOTE: We are currently experimenting with the trixie version of Beatnik Pi. Do not install it on production systems yet.**
 
 
 Turn a **Raspberry Pi** into a Snapcast server that accepts **AirPlay** & **Spotify Connect** streams (from any smartphone and Laptop / PC) and re‑distributes them to any Snapclients you add later. The server itself also runs the first Snapclient, giving you an instant **master room**.
