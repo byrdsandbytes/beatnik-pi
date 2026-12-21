@@ -13,14 +13,16 @@ GitHub release as beatnik-os-<version>[-<suite>].meta.json:
     }
 
 The Bookworm image is the default and keeps the plain name "Beatnik OS <tag>".
-Any other suite gets its own entry, "Beatnik OS <tag> (Trixie)", listed right
-after the Bookworm entry of the same version.
+Any other suite gets its own entry, "Beatnik OS <tag> (Trixie, unstable)", listed
+right after the Bookworm entry of the same version and labelled unstable in name
+and description.
 """
 
 import argparse
 import datetime
 import json
 import os
+import re
 import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -56,7 +58,7 @@ def base_name(version):
 def entry_name(version, suite):
     if suite == DEFAULT_SUITE:
         return base_name(version)
-    return f"{base_name(version)} ({suite.capitalize()})"
+    return f"{base_name(version)} ({suite.capitalize()}, unstable)"
 
 
 def image_file(meta):
@@ -66,9 +68,26 @@ def image_file(meta):
     return f"beatnik-os-{meta['version']}{suffix}.img.xz"
 
 
+NAME_RE = re.compile(r"^Beatnik OS (?P<version>\S+)(?: \((?P<suite>[A-Za-z]+)[^)]*\))?$")
+
+
+def entry_key(name):
+    """(version, suite) parsed from an entry name, or None for a foreign name.
+
+    "Beatnik OS v0.8.4"                    -> ("v0.8.4", "bookworm")
+    "Beatnik OS v0.8.4 (Trixie)"           -> ("v0.8.4", "trixie")
+    "Beatnik OS v0.8.4 (Trixie, unstable)" -> ("v0.8.4", "trixie")
+    """
+    m = NAME_RE.match(name or "")
+    if not m:
+        return None
+    return m.group("version"), (m.group("suite") or DEFAULT_SUITE).lower()
+
+
 def is_base_entry(entry):
-    """True for a Bookworm entry, i.e. a name without a "(Suite)" suffix."""
-    return not entry.get("name", "").endswith(")")
+    """True for a Bookworm entry."""
+    key = entry_key(entry.get("name"))
+    return key is not None and key[1] == DEFAULT_SUITE
 
 
 def pick_template(os_list):
@@ -85,7 +104,8 @@ def build_entry(meta, template, release_date):
     repo_slug = os.environ.get("GITHUB_REPOSITORY", "byrdsandbytes/beatnik-pi")
     description = template.get("description", DEFAULT_DESCRIPTION)
     if suite != DEFAULT_SUITE:
-        description = f"{description} Based on Raspberry Pi OS {suite.capitalize()}."
+        description = (f"{description} Unstable: based on Raspberry Pi OS {suite.capitalize()}, "
+                       "not yet fully tested. Choose the Bookworm image if unsure.")
     return {
         "name": entry_name(version, suite),
         "description": description,
@@ -102,8 +122,8 @@ def build_entry(meta, template, release_date):
 
 
 def same_version(entry, version):
-    name = entry.get("name", "")
-    return name == base_name(version) or name.startswith(f"{base_name(version)} (")
+    key = entry_key(entry.get("name"))
+    return key is not None and key[0] == version
 
 
 def main():
@@ -118,9 +138,11 @@ def main():
     entry = build_entry(meta, pick_template(os_list), release_date)
 
     # Re-running for the same version and suite replaces the entry instead of
-    # duplicating it. All entries of this version move to the top, Bookworm first,
-    # so the order is the same whichever suite is added first.
-    others = [e for e in os_list if e.get("name") != entry["name"]]
+    # duplicating it, even if the label after the suite changed. All entries of
+    # this version move to the top, Bookworm first, so the order is the same
+    # whichever suite is added first.
+    key = (meta["version"], meta["suite"])
+    others = [e for e in os_list if entry_key(e.get("name")) != key]
     this_version = [e for e in others if same_version(e, meta["version"])] + [entry]
     this_version.sort(key=lambda e: (not is_base_entry(e), e["name"]))
     rest = [e for e in others if not same_version(e, meta["version"])]

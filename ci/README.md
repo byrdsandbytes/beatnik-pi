@@ -31,7 +31,7 @@ Workflow files:
 | `firstboot.sh` | Once, the first time a real Pi boots with this image | Starts the Beatnik Controller, then disables itself so it never runs again. |
 | `beatnik-firstboot.service` | Real first boot only | Triggers `firstboot.sh` once. |
 | `assert_release_not_published.sh` | Before a release build, and again before uploading | Stops the build if the tag's release is already published, so its files can never be swapped. |
-| `update_repo_json.py` | Twice: as a preview during the build, and for real once the release is published | Adds the new release's download link, size, and checksums to `beatnik-repo.json`, once per image. The Bookworm image is listed as `Beatnik OS <version>`, the Trixie image as `Beatnik OS <version> (Trixie)`. |
+| `update_repo_json.py` | Twice: as a preview during the build, and for real once the release is published | Adds the new release's download link, size, and checksums to `beatnik-repo.json`, once per image. The Bookworm image is listed as `Beatnik OS <version>`, the Trixie image as `Beatnik OS <version> (Trixie, unstable)`, with a description that marks it as not yet fully tested. |
 
 ## The `beatnik` user account
 

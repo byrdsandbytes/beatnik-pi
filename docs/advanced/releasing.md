@@ -23,13 +23,13 @@ Every build produces two images from the same commit. The version in the file na
 | Image | Based on | File | Name in Raspberry Pi Imager |
 | --- | --- | --- | --- |
 | Bookworm | Raspberry Pi OS Lite, Debian 12 | `beatnik-os-v0.9.0.img.xz` | `Beatnik OS v0.9.0` |
-| Trixie | Raspberry Pi OS Lite, Debian 13 | `beatnik-os-v0.9.0-trixie.img.xz` | `Beatnik OS v0.9.0 (Trixie)` |
+| Trixie | Raspberry Pi OS Lite, Debian 13 | `beatnik-os-v0.9.0-trixie.img.xz` | `Beatnik OS v0.9.0 (Trixie, unstable)` |
 
 The Bookworm image is the default and is built exactly as before, by `ci/provision.sh`. The Trixie image is built by its own script, `ci/provision-trixie.sh`, so a change for Trixie can never break the Bookworm build. See [`ci/README.md`](https://github.com/byrdsandbytes/beatnik-pi/blob/master/ci/README.md) for how the two scripts relate.
 
 If the Trixie build fails, the draft release is still created with the Bookworm image only, and the workflow run is marked failed. You can publish the draft as a Bookworm-only release, or fix the Trixie build and re-run the workflow before publishing.
 
-If you do not want to offer the Trixie image in Raspberry Pi Imager yet, remove its entry from the `beatnik-repo.json` pull request before merging. The image stays downloadable from the GitHub release either way.
+The Trixie entry is labelled unstable in its name and description in Raspberry Pi Imager. If you do not want to offer it at all yet, remove its entry from the `beatnik-repo.json` pull request before merging. The image stays downloadable from the GitHub release either way.
 
 ## Releasing a new version
 

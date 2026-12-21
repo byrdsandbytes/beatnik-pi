@@ -75,8 +75,8 @@
       ]
     },
     {
-      "name": "Beatnik OS v0.8.4 (Trixie)",
-      "description": "Custom Image for Beatnik Pi, a Raspberry Pi based streamer. Based on Raspberry Pi OS Trixie.",
+      "name": "Beatnik OS v0.8.4 (Trixie, unstable)",
+      "description": "Custom Image for Beatnik Pi, a Raspberry Pi based streamer. Unstable: based on Raspberry Pi OS Trixie, not yet fully tested. Choose the Bookworm image if unsure.",
       "icon": "https://raw.githubusercontent.com/byrdsandbytes/beatnik-pi/master/assets/brand/40x40%404x.png",
       "url": "https://github.com/byrdsandbytes/beatnik-pi/releases/download/v0.8.4/beatnik-os-v0.8.4-trixie.img.xz",
       "extract_size": 3734937600,
