@@ -92,7 +92,7 @@ There are 3 different paths to install the software:
 
 | Component      | Version / Role                                             | License |
 | -------------- | ---------------------------------------------------------- | ------- |
-| Raspberry Pi OS Lite/Debian | **Bookworm** / operating system | Various (Debian, DFSG-free) |
+| Raspberry Pi OS Lite/Debian | **Bookworm** (default image) or **Trixie** / operating system | Various (Debian, DFSG-free) |
 | [Snapserver](https://github.com/badaix/snapcast)     | **0.31.0** / receives and distributes streams | GPL-3.0 |
 | [Snapclient](https://github.com/badaix/snapcast)     | **0.31.0** / receives and plays streams | GPL-3.0 |
 | [Shairport‑Sync](https://github.com/mikebrady/shairport-sync) | **4.3.x** / handles AirPlay 1+2 | MIT (some files BSD/ISC) |

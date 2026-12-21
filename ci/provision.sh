@@ -218,7 +218,7 @@ install_beatnik_hardware_api() {
     fi
     version=${version_tag#v}
     if ! retry wget -q -O /tmp/beatnik-hardware-api.deb \
-        "https://github.com/byrdsandbytes/beatnik-hardware-api/releases/download/${version_tag}/beatnik-hardware-api_${version}_all.deb"; then
+        "https://github.com/byrdsandbytes/beatnik-hardware-api/releases/download/${version_tag}/beatnik-hardware-api_${version}_arm64.deb"; then
         log_warning "Could not download Beatnik Hardware API package, continuing"
         return
     fi

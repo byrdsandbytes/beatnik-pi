@@ -14,7 +14,7 @@ For the audio signal path see [Audio Pipelines](../features/pipelines.md).
 
 | Component      | Version / Role                                             |
 | -------------- | ---------------------------------------------------------- |
-| Raspberry Pi OS Lite/Debian | **Bookworm** / operating system |
+| Raspberry Pi OS Lite/Debian | **Bookworm** (default image) or **Trixie** / operating system |
 | [Snapserver](https://github.com/badaix/snapcast)     | **0.31.0** / receives and distributes streams |
 | [Snapclient](https://github.com/badaix/snapcast)     | **0.31.0** / receives and plays streams |
 | [Shairport‑Sync](https://github.com/mikebrady/shairport-sync) | **4.3.x** / handles AirPlay 1+2 |

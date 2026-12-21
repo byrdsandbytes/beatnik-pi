@@ -8,6 +8,7 @@ Entries before this file existed were reconstructed from the git history.
 ## [Unreleased]
 
 ### Added
+- Beatnik OS image based on Raspberry Pi OS Trixie (Debian 13), built next to the Bookworm image by a separate provisioning script (`ci/provision-trixie.sh`). Every build and release now ships both images; the Bookworm image keeps its file name and is the default in Raspberry Pi Imager.
 - Migration guide for moving from 0.6 to 0.8, including a scripted migration and screenshots (#69, #71, #72, #73, #74).
 - More detailed Raspberry Pi and soundcard recommendations; docs restructured and cross-linked (#76, #77).
 - Human doc validation concept: provenance badge and review tag on all docs (#78 to #84).
@@ -20,6 +21,7 @@ Entries before this file existed were reconstructed from the git history.
 - Comment in `ci/snapserver.conf` now notes that Spotify volume normalization is enabled. Thanks to Yuri van Geffen (@yurivangeffen) for the feedback and discussion.
 
 ### Fixed
+- CI image build downloads the Hardware API package by its current name (`_arm64.deb`, renamed upstream with v0.8.6). Builds since then had silently produced images without the Hardware API.
 - CI builds no longer conflict when several test releases are built manually with the same version (#85).
 - Gitea-related fixes in the docs (#69).
 

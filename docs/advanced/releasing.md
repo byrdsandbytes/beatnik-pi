@@ -9,12 +9,27 @@ A release goes through two GitHub Actions workflows and one pull request:
 | Step | Who | What happens |
 | --- | --- | --- |
 | 1. Push a tag | You | `git push origin v0.9.0` |
-| 2. Build | [`build-image.yml`](https://github.com/byrdsandbytes/beatnik-pi/blob/master/.github/workflows/build-image.yml) | Builds the image (about 15 minutes) and creates a **draft** release with two files: `beatnik-os-v0.9.0.img.xz` and `beatnik-os-v0.9.0.meta.json` (sizes and SHA256 checksums). |
+| 2. Build | [`build-image.yml`](https://github.com/byrdsandbytes/beatnik-pi/blob/master/.github/workflows/build-image.yml) | Builds the Bookworm and the Trixie image in parallel (about 15 minutes) and creates a **draft** release with four files: `beatnik-os-v0.9.0.img.xz`, `beatnik-os-v0.9.0-trixie.img.xz` and a `.meta.json` next to each (sizes and SHA256 checksums). |
 | 3. Publish | You | Open the draft on GitHub and click **Publish release**. |
-| 4. Verify and open PR | [`publish-repo-json.yml`](https://github.com/byrdsandbytes/beatnik-pi/blob/master/.github/workflows/publish-repo-json.yml) | Downloads the published image, checks it against `meta.json`, adds the release to `beatnik-repo.json` and opens a pull request `chore/repo-json-v0.9.0`. |
+| 4. Verify and open PR | [`publish-repo-json.yml`](https://github.com/byrdsandbytes/beatnik-pi/blob/master/.github/workflows/publish-repo-json.yml) | Downloads the published images, checks each against its `meta.json`, adds both to `beatnik-repo.json` and opens a pull request `chore/repo-json-v0.9.0`. |
 | 5. Merge | You | Merge the pull request. From then on, Raspberry Pi Imager offers the new version. |
 
 `beatnik-repo.json` is the list Raspberry Pi Imager reads. It holds the download link and the checksums of every image. Imager downloads the image, computes its SHA256 and compares it with the value in `beatnik-repo.json`. If the two differ, the installation fails. Most of the rules below exist to keep these two in sync.
+
+## Two images per release: Bookworm and Trixie
+
+Every build produces two images from the same commit. The version in the file names is always the pushed tag:
+
+| Image | Based on | File | Name in Raspberry Pi Imager |
+| --- | --- | --- | --- |
+| Bookworm | Raspberry Pi OS Lite, Debian 12 | `beatnik-os-v0.9.0.img.xz` | `Beatnik OS v0.9.0` |
+| Trixie | Raspberry Pi OS Lite, Debian 13 | `beatnik-os-v0.9.0-trixie.img.xz` | `Beatnik OS v0.9.0 (Trixie)` |
+
+The Bookworm image is the default and is built exactly as before, by `ci/provision.sh`. The Trixie image is built by its own script, `ci/provision-trixie.sh`, so a change for Trixie can never break the Bookworm build. See [`ci/README.md`](https://github.com/byrdsandbytes/beatnik-pi/blob/master/ci/README.md) for how the two scripts relate.
+
+If the Trixie build fails, the draft release is still created with the Bookworm image only, and the workflow run is marked failed. You can publish the draft as a Bookworm-only release, or fix the Trixie build and re-run the workflow before publishing.
+
+If you do not want to offer the Trixie image in Raspberry Pi Imager yet, remove its entry from the `beatnik-repo.json` pull request before merging. The image stays downloadable from the GitHub release either way.
 
 ## Releasing a new version
 
@@ -39,10 +54,11 @@ A release goes through two GitHub Actions workflows and one pull request:
 
 Go to Actions, then **Build Beatnik OS Image**, then **Run workflow**, and pick your branch. You can give the image a label, otherwise it is called `test-<commit>`.
 
-A test build never creates or changes a release. When it finishes, the run page has two downloads:
+A test build never creates or changes a release. When it finishes, the run page has three downloads:
 
-- the `.img.xz` image, to flash with Raspberry Pi Imager ("Use custom")
-- `beatnik-repo-preview`, containing the `meta.json` and a preview of `beatnik-repo.json`
+- the Bookworm `.img.xz` image with its `meta.json`, to flash with Raspberry Pi Imager ("Use custom")
+- the Trixie `-trixie.img.xz` image with its `meta.json`
+- `beatnik-repo-preview`, containing both `meta.json` files and a preview of `beatnik-repo.json`
 
 Downloads are kept for 7 days.
 
@@ -79,9 +95,9 @@ shasum -a 256 beatnik-os-v0.9.0.img.xz        # compare with image_download_sha2
 xz -dc beatnik-os-v0.9.0.img.xz | shasum -a 256  # compare with extract_sha256
 ```
 
-### "Publish beatnik-repo.json" failed at "Verify release image matches metadata"
+### "Publish beatnik-repo.json" failed at "Verify release images match metadata"
 
-The image on the release does not match its `meta.json`. Do not merge or create a `beatnik-repo.json` entry for this release. Release a new patch version.
+One of the images on the release does not match its `meta.json`. The log names the file. Do not merge or create a `beatnik-repo.json` entry for this release. Release a new patch version.
 
 ### "Publish beatnik-repo.json" failed or never ran
 
