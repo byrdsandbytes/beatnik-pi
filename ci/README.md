@@ -63,7 +63,9 @@ The full process, including troubleshooting, is in the
 - **Test build:** Actions → **Build Beatnik OS Image** → **Run workflow** on your branch.
   Both images and a preview `beatnik-repo.json` are uploaded as workflow artifacts. A
   manual run never creates or changes a release.
-- **Release:** push a tag like `v1.0.0`. The build creates a **draft** release with both
+- **Release:** run `npm version patch` (or `minor`, `major`) and push with
+  `git push --follow-tags`. This bumps `package.json`, commits and tags `v<version>`; the
+  build refuses a tag that differs from `package.json`. The build creates a **draft** release with both
   `.img.xz` files and one `.meta.json` per image (sizes and checksums). If the Trixie
   build fails, the draft is still created with the Bookworm image only, and the run is
   marked failed so you notice.

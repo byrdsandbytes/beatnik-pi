@@ -67,6 +67,17 @@ jobs:
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
+      # Tags are created with `npm version`, which also writes the version into
+      # package.json. A hand-made tag that drifts from package.json is refused.
+      - name: Check tag matches package.json
+        if: steps.ver.outputs.release == 'true'
+        run: |
+          PKG_VERSION="v$(jq -r .version package.json)"
+          if [[ "$PKG_VERSION" != "${{ steps.ver.outputs.version }}" ]]; then
+            echo "::error::Tag ${{ steps.ver.outputs.version }} does not match package.json ($PKG_VERSION). Create tags with 'npm version' (see docs/advanced/releasing.md)."
+            exit 1
+          fi
+
       # Fail fast instead of spending 15 minutes on a build we are not allowed to upload.
       - name: Refuse to overwrite a published release
         if: steps.ver.outputs.release == 'true'

@@ -8,7 +8,7 @@ A release goes through two GitHub Actions workflows and one pull request:
 
 | Step | Who | What happens |
 | --- | --- | --- |
-| 1. Push a tag | You | `git push origin v0.9.0` |
+| 1. Tag and push | You | `npm version patch` bumps `package.json`, commits and tags `v0.9.0`; then `git push --follow-tags` |
 | 2. Build | [`build-image.yml`](https://github.com/byrdsandbytes/beatnik-pi/blob/master/.github/workflows/build-image.yml) | Builds the Bookworm and the Trixie image in parallel (about 15 minutes) and creates a **draft** release with four files: `beatnik-os-v0.9.0.img.xz`, `beatnik-os-v0.9.0-trixie.img.xz` and a `.meta.json` next to each (sizes and SHA256 checksums). |
 | 3. Publish | You | Open the draft on GitHub and click **Publish release**. |
 | 4. Verify and open PR | [`publish-repo-json.yml`](https://github.com/byrdsandbytes/beatnik-pi/blob/master/.github/workflows/publish-repo-json.yml) | Downloads the published images, checks each against its `meta.json`, adds both to `beatnik-repo.json` and opens a pull request `chore/repo-json-v0.9.0`. |
@@ -33,22 +33,34 @@ If you do not want to offer the Trixie image in Raspberry Pi Imager yet, remove 
 
 ## Releasing a new version
 
+The version lives in `package.json` and is the single source of truth. `npm version` bumps it, commits that change and creates the matching `v<version>` tag in one step. The build refuses a tag that does not match `package.json`.
+
 1. Make sure everything you want to ship is merged into `master`.
 2. Optional but recommended: do a [test build](#test-builds) first and flash it.
-3. Tag `master` and push the tag:
+3. Bump the version on a release branch. The working tree must be clean.
 
    ```bash
    git switch master
    git pull
-   git tag v0.9.0
-   git push origin v0.9.0
+   git switch -c release/next
+   npm version patch        # or: minor, major, or an exact version such as 1.0.0
    ```
 
-4. Wait for **Build Beatnik OS Image** to finish under the Actions tab.
-5. Go to **Releases**, open the draft `Beatnik OS v0.9.0`, write the release notes and click **Publish release**.
-6. Wait for **Publish beatnik-repo.json** to finish. It opens a pull request named `chore: add v0.9.0 to beatnik-repo.json`.
-7. Before merging, you can test the exact result: check out the PR branch and point Raspberry Pi Imager at its `beatnik-repo.json`.
-8. Merge the pull request.
+   This commits `chore: release v0.9.0` and creates the annotated tag `v0.9.0`. Nothing is pushed yet.
+
+4. Push the branch and the tag yourself. The tag push starts the build.
+
+   ```bash
+   git push -u origin HEAD --follow-tags
+   ```
+
+   Open a pull request for the release branch so the version bump lands on `master`.
+
+5. Wait for **Build Beatnik OS Image** to finish under the Actions tab.
+6. Go to **Releases**, open the draft `Beatnik OS v0.9.0`, write the release notes and click **Publish release**.
+7. Wait for **Publish beatnik-repo.json** to finish. It opens a pull request named `chore: add v0.9.0 to beatnik-repo.json`.
+8. Before merging, you can test the exact result: check out the PR branch and point Raspberry Pi Imager at its `beatnik-repo.json`.
+9. Merge both pull requests: the release branch and the `beatnik-repo.json` one.
 
 ## Test builds
 
@@ -64,11 +76,11 @@ Downloads are kept for 7 days.
 
 ## Prereleases
 
-A tag with a suffix, such as `v0.9.0-rc1` or `v0.9.0-beta.2`, creates a draft marked as a prerelease. Publishing it makes the image downloadable from GitHub, but `beatnik-repo.json` is not changed, so Raspberry Pi Imager will not offer it.
+A tag with a suffix, such as `v0.9.0-rc1` or `v0.9.0-beta.2`, creates a draft marked as a prerelease. Create one with `npm version prerelease --preid rc` or `npm version 0.9.0-rc1`. Publishing it makes the image downloadable from GitHub, but `beatnik-repo.json` is not changed, so Raspberry Pi Imager will not offer it.
 
 ## Rules
 
-- **Only release by pushing a tag.** Do not create releases by hand on the GitHub releases page. A release created there with a new tag starts a second build.
+- **Only release by pushing a tag created with `npm version`.** Do not create releases by hand on the GitHub releases page. A release created there with a new tag starts a second build. Do not create tags with `git tag` either: the build refuses a tag that does not match `package.json`.
 - **A published release is final.** Never upload, replace or delete files on a published release. If an image turns out to be broken, fix it and release a new patch version (for example `v0.9.1`). The build workflow refuses to upload to a published release.
 - **Before publishing, the draft is yours to redo.** If a build fails or the draft image is bad, you can re-run the build, or delete the draft and the tag and start again:
 
@@ -76,6 +88,8 @@ A tag with a suffix, such as `v0.9.0-rc1` or `v0.9.0-beta.2`, creates a draft ma
   git push --delete origin v0.9.0
   git tag -d v0.9.0
   ```
+
+  Then reset or amend the `chore: release v0.9.0` commit, or run `npm version` again from the previous version.
 
 ## One-time repository setup
 
@@ -106,6 +120,10 @@ Run it by hand: Actions, then **Publish beatnik-repo.json**, then **Run workflow
 ### The pull request has checks that never start
 
 GitHub does not start other workflows for pull requests opened by GitHub Actions. If `master` requires status checks, close and reopen the pull request to start them.
+
+### "Build Beatnik OS Image" failed with "Tag ... does not match package.json"
+
+The tag was created by hand, or `package.json` was changed after `npm version` ran. Delete the tag as described under [Rules](#rules) and create it again with `npm version`.
 
 ### "Build Beatnik OS Image" failed with "Release ... is already published"
 

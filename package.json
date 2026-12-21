@@ -1,10 +1,14 @@
 {
+  "name": "beatnik-pi",
+  "version": "0.8.3",
+  "private": true,
   "devDependencies": {
     "vitepress": "^1.6.4"
   },
   "scripts": {
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
-    "docs:preview": "vitepress preview docs"
+    "docs:preview": "vitepress preview docs",
+    "postversion": "echo \"Tagged v$npm_package_version. Push the branch and the tag with: git push --follow-tags\""
   }
 }
