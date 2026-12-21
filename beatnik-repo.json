@@ -58,6 +58,40 @@
   },
   "os_list": [
     {
+      "name": "Beatnik OS v0.8.4",
+      "description": "Custom Image for Beatnik Pi, a Raspberry Pi based streamer.",
+      "icon": "https://raw.githubusercontent.com/byrdsandbytes/beatnik-pi/master/assets/brand/40x40%404x.png",
+      "url": "https://github.com/byrdsandbytes/beatnik-pi/releases/download/v0.8.4/beatnik-os-v0.8.4.img.xz",
+      "extract_size": 3725238272,
+      "extract_sha256": "7a42b9f34c7be495f911c34ca1eedc5b62f3778edbf8c4aebfcee2617d1b4650",
+      "image_download_size": 587492340,
+      "image_download_sha256": "c8dda898c0459f47be7fa6e9d3eca0dc3549557dcf82e2d969d1ddb169abf287",
+      "release_date": "2026-12-21",
+      "init_format": "systemd",
+      "devices": [
+        "pi5-64bit",
+        "pi4-64bit",
+        "pi3-64bit"
+      ]
+    },
+    {
+      "name": "Beatnik OS v0.8.4 (Trixie)",
+      "description": "Custom Image for Beatnik Pi, a Raspberry Pi based streamer. Based on Raspberry Pi OS Trixie.",
+      "icon": "https://raw.githubusercontent.com/byrdsandbytes/beatnik-pi/master/assets/brand/40x40%404x.png",
+      "url": "https://github.com/byrdsandbytes/beatnik-pi/releases/download/v0.8.4/beatnik-os-v0.8.4-trixie.img.xz",
+      "extract_size": 3734937600,
+      "extract_sha256": "e85ef209834e3c5d7402f985d1c3c0d01e582d56f0ca0d8319175622bbc2a9cb",
+      "image_download_size": 672998704,
+      "image_download_sha256": "7bceb1b2cfc18d243e9fbedd82d9f1a9dee412661577213c720efff10c0b0ba5",
+      "release_date": "2026-12-21",
+      "init_format": "systemd",
+      "devices": [
+        "pi5-64bit",
+        "pi4-64bit",
+        "pi3-64bit"
+      ]
+    },
+    {
       "name": "Beatnik OS v0.8.3",
       "description": "Custom Image for Beatnik Pi, a Raspberry Pi based streamer.",
       "icon": "https://raw.githubusercontent.com/byrdsandbytes/beatnik-pi/master/assets/brand/40x40%404x.png",
