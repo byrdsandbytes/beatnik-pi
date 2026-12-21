@@ -16,6 +16,7 @@ Entries before this file existed were reconstructed from the git history.
 - Power consumption and running costs page in the hardware docs, comparing a Beatnik Pi to an AV receiver.
 
 ### Changed
+- Releases are tagged with `npm version`, which keeps the version in `package.json` and the git tag in step. The build refuses a tag that does not match `package.json`.
 - Docs split into smaller pages (#84).
 - Server docs adapted to the "all server" concept introduced in 0.8.
 - Comment in `ci/snapserver.conf` now notes that Spotify volume normalization is enabled. Thanks to Yuri van Geffen (@yurivangeffen) for the feedback and discussion.
